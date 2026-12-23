@@ -99,6 +99,19 @@ cache-home -> string?:
   return from-env_ "XDG_CACHE_HOME" --fallback=".cache"
 
 /**
+Escapes the characters of the $url that have a special meaning for the Windows
+  program 'cmd'.
+
+Without the escapes, the URL would end at the first '&', and 'cmd' would run the
+  rest as another command.
+*/
+escape-for-cmd_ url/string -> string:
+  // The escape character itself must be replaced first.
+  ["^", "&", "|", "<", ">", "(", ")"].do:
+    url = url.replace --all it "^$it"
+  return url
+
+/**
 Opens the given URL in the default browser.
 
 Typically, opening the browser doesn't take long, so the function will wait for
@@ -118,8 +131,7 @@ open-browser url/string --timeout-ms/int=20_000:
       args = [ url ]
     else if platform == system.PLATFORM-WINDOWS:
       command = "cmd"
-      escaped-url := url.replace "&" "^&"
-      args = [ "/c", "start", escaped-url ]
+      args = [ "/c", "start", escape-for-cmd_ url ]
     else:
       throw "Unsupported platform"
 
