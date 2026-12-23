@@ -30,12 +30,13 @@ The XDG base directory specification is available at
 
 /**
 Returns the value of the given $xdg-env-var-name.
-If the environment variable is not set, then uses the given $fallback which
-  is assumed to be relative to the user's home.
+If the environment variable is not set or empty, then uses the given $fallback
+  which is assumed to be relative to the user's home.
 */
 from-env_ xdg-env-var-name/string --fallback/string -> string?:
   xdg-result := os.env.get xdg-env-var-name
-  if xdg-result: return xdg-result
+  // The specification treats an empty variable as if it was not set.
+  if xdg-result and xdg-result != "": return xdg-result
 
   // All fallbacks are relative to the user's home directory.
   home := os.env.get "HOME"
@@ -48,6 +49,17 @@ from-env_ xdg-env-var-name/string --fallback/string -> string?:
   return "$home$separator$fallback"
 
 /**
+Returns the list of directories in the given $xdg-env-var-name.
+If the environment variable is not set or empty, then returns the $fallback.
+*/
+list-from-env_ xdg-env-var-name/string --fallback/List -> List:
+  dirs := os.env.get xdg-env-var-name
+  if not dirs or dirs == "": return fallback
+  // On Windows the paths themselves contain colons.
+  separator := system.platform == system.PLATFORM-WINDOWS ? ";" : ":"
+  return dirs.split separator --drop-empty
+
+/**
 The base directory relative to which user-specific data files should be stored.
 */
 data-home -> string?:
@@ -58,9 +70,7 @@ The list of additional directories to look for data files in addition to
   $data-home.
 */
 data-dirs -> List:
-  dirs := os.env.get "XDG_DATA_DIRS"
-  if not dirs: return ["/usr/local/share", "/usr/share"]
-  return dirs.split ":"
+  return list-from-env_ "XDG_DATA_DIRS" --fallback=["/usr/local/share", "/usr/share"]
 
 /**
 The base directory relative to which user-specific configuration files should be
@@ -74,9 +84,7 @@ A list of additional directories to look for configuration files in addition to
   $config-home.
 */
 config-dirs -> List:
-  dirs := os.env.get "XDG_CONFIG_DIRS"
-  if not dirs: return ["/etc/xdg"]
-  return dirs.split ":"
+  return list-from-env_ "XDG_CONFIG_DIRS" --fallback=["/etc/xdg"]
 
 /**
 The base directory relative to which user-specific state files should be stored.
